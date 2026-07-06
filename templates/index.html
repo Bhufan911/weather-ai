@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Weather AI Assistant</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 700px;
+            margin: 40px auto;
+            background: #f0f4f8;
+            color: #1a1a1a;
+            padding: 0 20px;
+        }
+        h1 { color: #2563eb; }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        input[type=text] {
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover { background: #1d4ed8; }
+        #answer {
+            margin-top: 15px;
+            white-space: pre-wrap;
+        }
+        .forecast-day {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        #loading { color: #888; font-style: italic; }
+    </style>
+</head>
+<body>
+    <h1>🌦️ Weather AI Assistant</h1>
+
+    <div class="card">
+        <form id="cityForm">
+            <input type="text" id="cityInput" placeholder="Enter your city name" required>
+            <button type="submit">Get Weather</button>
+        </form>
+    </div>
+
+    <div id="weatherResult"></div>
+
+    <div class="card" id="questionCard" style="display:none;">
+        <form id="questionForm">
+            <input type="text" id="questionInput" placeholder="Ask any weather question..." required>
+            <button type="submit">Ask</button>
+        </form>
+        <div id="loading" style="display:none;">Thinking...</div>
+        <div id="answer"></div>
+    </div>
+
+    <script>
+        let currentSummary = "";
+
+        document.getElementById('cityForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const city = document.getElementById('cityInput').value;
+            const resultDiv = document.getElementById('weatherResult');
+            resultDiv.innerHTML = "<p>Loading...</p>";
+
+            const response = await fetch('/get_weather', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({city: city})
+            });
+            const data = await response.json();
+
+            if (data.error) {
+                resultDiv.innerHTML = `<div class="card"><p>${data.error}</p></div>`;
+                document.getElementById('questionCard').style.display = 'none';
+                return;
+            }
+
+            currentSummary = data.summary;
+
+            let html = `<div class="card">
+                <h2>${data.city}, ${data.country}</h2>
+                <p><b>Now:</b> ${data.current.temp}°C, ${data.current.conditions}</p>
+                <p>Humidity: ${data.current.humidity}% | Wind: ${data.current.wind} km/h</p>
+                <h3>7-Day Forecast</h3>`;
+
+            data.forecast.forEach(day => {
+                html += `<div class="forecast-day">
+                    <b>${day.date}</b> (${day.weekday}): ${day.conditions}, 
+                    High ${day.high}°C / Low ${day.low}°C, Rain chance ${day.rain}%
+                </div>`;
+            });
+
+            html += `</div>`;
+            resultDiv.innerHTML = html;
+            document.getElementById('questionCard').style.display = 'block';
+        });
+
+        document.getElementById('questionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const question = document.getElementById('questionInput').value;
+            const answerDiv = document.getElementById('answer');
+            const loadingDiv = document.getElementById('loading');
+
+            answerDiv.innerHTML = "";
+            loadingDiv.style.display = 'block';
+
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({question: question, summary: currentSummary})
+            });
+            const data = await response.json();
+
+            loadingDiv.style.display = 'none';
+            answerDiv.innerHTML = data.answer || data.error;
+        });
+    </script>
+</body>
+</html>
